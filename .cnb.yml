@@ -1,0 +1,78 @@
+# 通用 go CNB overlay。拷到已有仓库根目录，不要当成产品起步树。
+# 云开发见 .ide/Dockerfile 与 .cnb/settings.yml（CentOS Stream 10，16 核）。
+# 同步方式见 cnb-overlay/README.md（方式 A 自动 pull，或方式 B sync-to-cnb）。
+
+main: &push_check_and_publish
+  push:
+    - name: go check and publish
+      runner:
+        cpus: 16
+        tags: cnb:arch:amd64
+      docker:
+        image: docker.cnb.cool/avwq/cnb.cool/cnb-avwq-default-dev-env-centos-stream:stream10
+      stages:
+        # 同名镜像构建&推送
+        - name: Docker build
+          script: docker build -t ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest .
+        - name: Docker push
+          script: docker push ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest
+        - name: build
+          script: bash .cnb/build.sh
+        - name: publish or attach
+          script: bash .cnb/publish.sh
+        - name: upload attachments if present
+          image: cnbcool/attachments:latest
+          settings:
+            attachments:
+              - artifacts/*
+
+master: *push_check_and_publish
+dev_ai: *push_check_and_publish
+avwq_dev: *push_check_and_publish
+
+$:
+  vscode:
+    - name: go cloud ide
+      runner:
+        cpus: 16
+      docker:
+        image: docker.cnb.cool/avwq/cnb.cool/cnb-avwq-default-dev-env-centos-stream:stream10
+
+# BEGIN github-cnb-pull
+# 方式 A：让 CNB 从 GitHub pull。拷自 cnb-overlay/_shared/cnb-github-pull.snippet.yml
+# 把 <GITHUB_OWNER>/<REPO_NAME> 换成源仓。凭据用 GH_USERNAME / GH_PULL_TOKEN，不要用 GIT_CNB_TOKEN。
+"**":
+  web_trigger:
+    - name: pull-from-github
+      imports:
+        - https://cnb.cool/avwq/avwq/av-pipeline-envs/-/blob/main/github-pull.yml
+      stages:
+        - name: sync from github
+          image: tencentcom/git-sync
+          settings:
+            target_url: https://github.com/<GITHUB_OWNER>/<REPO_NAME>.git
+            auth_type: https
+            username: ${GH_USERNAME}
+            password: ${GH_PULL_TOKEN}
+            sync_mode: pull
+            force: true
+            push_tags: true
+            fetch_options: "--prune"
+  api_trigger_github_push:
+    - name: pull-from-github-api
+      imports:
+        - https://cnb.cool/avwq/avwq/av-pipeline-envs/-/blob/main/github-pull.yml
+      stages:
+        - name: sync from github
+          image: tencentcom/git-sync
+          settings:
+            target_url: https://github.com/<GITHUB_OWNER>/<REPO_NAME>.git
+            auth_type: https
+            username: ${GH_USERNAME}
+            password: ${GH_PULL_TOKEN}
+            sync_mode: pull
+            force: true
+            push_tags: true
+            fetch_options: "--prune"
+# END github-cnb-pull
+
