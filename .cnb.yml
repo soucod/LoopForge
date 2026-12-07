@@ -50,7 +50,7 @@ $:
         - name: sync from github
           image: tencentcom/git-sync
           settings:
-            target_url: https://github.com/<GITHUB_OWNER>/<REPO_NAME>.git
+            target_url: https://github.com/soucod/LoopForge.git
             auth_type: https
             username: ${GH_USERNAME}
             password: ${GH_PULL_TOKEN}
@@ -66,7 +66,7 @@ $:
         - name: sync from github
           image: tencentcom/git-sync
           settings:
-            target_url: https://github.com/<GITHUB_OWNER>/<REPO_NAME>.git
+            target_url: https://github.com/soucod/LoopForge.git
             auth_type: https
             username: ${GH_USERNAME}
             password: ${GH_PULL_TOKEN}

@@ -32,7 +32,7 @@ jobs:
         continue-on-error: true
         env:
           GIT_CNB_TOKEN: ${{ secrets.GIT_CNB_TOKEN }}
-          CNB_REPO_SLUG: "<CNB_REPO_SLUG>"
+          CNB_REPO_SLUG: "https://cnb.cool/soucod-github/soucod/LoopForge.git"
           TARGET_BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
