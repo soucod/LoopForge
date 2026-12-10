@@ -1,15 +1,17 @@
-# 第三层保底：纯 git force push 到 CNB。不依赖 Docker，也不在 push 上跑。
-# 只由 notify-cnb-pull.yml 在 CNB API 失败时 workflow_dispatch，或人工手动跑。
+# 第三层保底：纯 git force push 到 CNB。不依赖 Docker，也不在 on: push 上自动跑。
+# 只由 notify-cnb-pull.yml 在 CNB API 失败时 workflow_call，或人工手动触发。
 #
-# Secret：与 notify-cnb-pull.yml 共用 secrets.GIT_CNB_TOKEN（此处作 git 密码）。
-# 令牌必须同时具备「触发构建」和「git 推送」。组织若拆开权限，再拆 secret。
-#
-# 实例化：把 <CNB_REPO_SLUG> 换成 CNB 路径（产品仓默认 avwq/avwq/<REPO_NAME>）。见 cnb-overlay/README.md。
-# 本文件从 template/_shared/github-cnb-sync/ 复制，改公共副本后重跑 apply.py。
+# Secret：与 notify-cnb-pull.yml 共用 secrets.GIT_CNB_TOKEN（此处作 git 推送密码）。
+# 实例化：产品仓只需替换 <REPO_NAME>；其他组织仓请将 avwq/avwq/<REPO_NAME> 改为目标 <CNB_REPO_SLUG>。
+# 本文件由 shared/github-cnb-sync/ 统一维护，变更后运行 python shared/sync.py。
 
 name: Sync to CNB
 
 on:
+  workflow_call:
+    secrets:
+      GIT_CNB_TOKEN:
+        required: true
   workflow_dispatch:
 
 permissions:
@@ -28,6 +30,7 @@ jobs:
           PLUGIN_PASSWORD: ${{ secrets.GIT_CNB_TOKEN }}
           TARGET_URL: "https://cnb.cool/soucod-github/soucod/LoopForge.git"
         run: |
+          set +x
           set -euo pipefail
           if [ -z "${PLUGIN_PASSWORD:-}" ]; then
             echo "缺少 Secret GIT_CNB_TOKEN（notify 与 sync 共用；这里需要 git 推送权限）"
@@ -36,5 +39,8 @@ jobs:
           auth_url="https://cnb:${PLUGIN_PASSWORD}@${TARGET_URL#https://}"
           git remote remove cnb 2>/dev/null || true
           git remote add cnb "$auth_url"
-          git push --force cnb --all
-          git push --force cnb --tags || true
+          # Fetch real GitHub branch refs into a separate namespace.
+          # checkout fetch-depth: 0 does not create every branch locally.
+          git fetch --prune origin '+refs/heads/*:refs/cnb-sync/heads/*' '+refs/tags/*:refs/tags/*'
+          git push --force cnb 'refs/cnb-sync/heads/*:refs/heads/*'
+          git push --force cnb --tags
